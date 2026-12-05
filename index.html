@@ -141,7 +141,7 @@
     <!-- 二维码面板 -->
     <div id="panel-qr" class="panel active">
       <label for="qr-text">输入网址或文本（支持中文）</label>
-      <textarea id="qr-text" rows="3" placeholder="例如：https://github.com">https://github.com</textarea>
+      <textarea id="qr-text" rows="3" placeholder="请输入网址或文本"></textarea>
 
       <label for="qr-size">尺寸大小</label>
       <select id="qr-size">
@@ -159,7 +159,7 @@
         <canvas id="qr-canvas" style="display:none;"></canvas>
         <img id="qr-img" class="preview-img" alt="二维码预览" />
         <div id="qr-tip" class="tip">手机端可直接长按图片保存</div>
-        <div id="qr-error" class="error-msg"></div>
+        <div id="qr-error" class="error-msg">正在加载组件，请稍候...</div>
       </div>
     </div>
 
@@ -185,16 +185,28 @@
         <canvas id="bar-canvas" style="display:none;"></canvas>
         <img id="bar-img" class="preview-img" alt="条形码预览" />
         <div id="bar-tip" class="tip">手机端可直接长按图片保存</div>
-        <div id="bar-error" class="error-msg"></div>
+        <div id="bar-error" class="error-msg">正在加载组件，请稍候...</div>
       </div>
     </div>
   </div>
 
-  <!-- 建议将这两个 JS 文件下载到与 index.html 同级的目录中 -->
-  <script src="./qrcode.min.js"></script>
-  <script src="./JsBarcode.all.min.js"></script>
-
   <script>
+    function loadScriptWithFallback(urls, callback) {
+      let idx = 0;
+      function tryNext() {
+        if (idx >= urls.length) {
+          if (callback) callback(false);
+          return;
+        }
+        const s = document.createElement('script');
+        s.src = urls[idx++];
+        s.onload = function () { if (callback) callback(true); };
+        s.onerror = tryNext;
+        document.body.appendChild(s);
+      }
+      tryNext();
+    }
+
     function switchTab(type) {
       document.querySelectorAll('.tab-btn').forEach((btn, idx) => {
         btn.classList.toggle('active', (type === 'qr' && idx === 0) || (type === 'bar' && idx === 1));
@@ -217,7 +229,7 @@
       img.removeAttribute('src');
 
       if (typeof QRCode === 'undefined') {
-        errorEl.textContent = '二维码组件未加载成功，请检查网络或确认 qrcode.min.js 文件路径正确';
+        errorEl.textContent = '组件未加载成功，请检查手机网络连接或刷新重试';
         return;
       }
 
@@ -259,7 +271,7 @@
       img.removeAttribute('src');
 
       if (typeof JsBarcode === 'undefined') {
-        errorEl.textContent = '条形码组件未加载成功，请检查网络或确认 JsBarcode.all.min.js 文件路径正确';
+        errorEl.textContent = '组件未加载成功，请检查手机网络连接或刷新重试';
         return;
       }
 
@@ -301,8 +313,37 @@
     }
 
     window.addEventListener('DOMContentLoaded', function () {
-      generateQR();
-      generateBarcode();
+      loadScriptWithFallback([
+        'https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.1/qrcode.min.js',
+        'https://unpkg.com/qrcode@1.5.1/build/qrcode.min.js',
+        'https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js'
+      ], function (ok) {
+        const errEl = document.getElementById('qr-error');
+        if (ok) {
+          errEl.textContent = '';
+          if (document.getElementById('qr-text').value.trim()) {
+            generateQR();
+          }
+        } else {
+          errEl.textContent = '组件加载失败，请检查网络或刷新重试';
+        }
+      });
+
+      loadScriptWithFallback([
+        'https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.12.3/JsBarcode.all.min.js',
+        'https://unpkg.com/jsbarcode@3.12.3/dist/JsBarcode.all.min.js',
+        'https://cdn.jsdelivr.net/npm/jsbarcode@3.12.3/dist/JsBarcode.all.min.js'
+      ], function (ok) {
+        const errEl = document.getElementById('bar-error');
+        if (ok) {
+          errEl.textContent = '';
+          if (document.getElementById('bar-text').value.trim()) {
+            generateBarcode();
+          }
+        } else {
+          errEl.textContent = '组件加载失败，请检查网络或刷新重试';
+        }
+      });
     });
   </script>
 </body>

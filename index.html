@@ -4,9 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>在线二维码 & 条形码生成器</title>
-  <!-- 引入二维码和条形码生成库 -->
+
+  <!-- 如果你已把两个 js 文件上传到了仓库根目录，请用下面这两行（推荐，最稳定）： -->
+  <!-- <script src="./qrcode.min.js"></script> -->
+  <!-- <script src="./JsBarcode.all.min.js"></script> -->
+
+  <!-- 如果暂未下载到本地，先使用 CDN： -->
   <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.12.3/JsBarcode.all.min.js"></script>
+
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -27,11 +33,7 @@
       padding: 28px;
       height: fit-content;
     }
-    h1 {
-      font-size: 20px;
-      text-align: center;
-      margin-bottom: 20px;
-    }
+    h1 { font-size: 20px; text-align: center; margin-bottom: 20px; }
     .tabs {
       display: flex;
       gap: 8px;
@@ -50,7 +52,6 @@
       font-weight: 600;
       color: #6b7280;
       cursor: pointer;
-      transition: all 0.2s;
     }
     .tab-btn.active {
       background: #ffffff;
@@ -75,13 +76,8 @@
       margin-bottom: 14px;
       outline: none;
     }
-    input:focus, textarea:focus, select:focus {
-      border-color: #2563eb;
-    }
-    .btn-group {
-      display: flex;
-      gap: 10px;
-    }
+    input:focus, textarea:focus, select:focus { border-color: #2563eb; }
+    .btn-group { display: flex; gap: 10px; }
     .btn {
       flex: 1;
       padding: 11px;
@@ -91,15 +87,9 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .btn-primary {
-      background: #2563eb;
-      color: #ffffff;
-    }
+    .btn-primary { background: #2563eb; color: #ffffff; }
     .btn-primary:hover { background: #1d4ed8; }
-    .btn-secondary {
-      background: #e5e7eb;
-      color: #1f2937;
-    }
+    .btn-secondary { background: #e5e7eb; color: #1f2937; }
     .btn-secondary:hover { background: #d1d5db; }
     .preview-box {
       margin-top: 22px;
@@ -113,9 +103,18 @@
       min-height: 200px;
       background: #fafafa;
     }
-    canvas {
+    /* 使用 img 展示，确保微信内可以长按识别与保存 */
+    .preview-box img {
       max-width: 100%;
       height: auto;
+      display: none;
+      -webkit-touch-callout: default;
+    }
+    .tip-msg {
+      color: #6b7280;
+      font-size: 12px;
+      margin-top: 10px;
+      text-align: center;
     }
     .error-msg {
       color: #dc2626;
@@ -148,11 +147,13 @@
 
       <div class="btn-group">
         <button class="btn btn-primary" onclick="generateQR()">生成二维码</button>
-        <button class="btn btn-secondary" onclick="downloadCanvas('qr-canvas', 'qrcode.png')">下载 PNG</button>
+        <button class="btn btn-secondary" onclick="downloadImg('qr-img', 'qrcode.png')">下载 PNG</button>
       </div>
 
       <div class="preview-box">
-        <canvas id="qr-canvas"></canvas>
+        <canvas id="qr-canvas" style="display:none;"></canvas>
+        <img id="qr-img" alt="生成的二维码" />
+        <div class="tip-msg" id="qr-tip" style="display:none;">微信内可直接长按上方图片识别或保存</div>
         <div id="qr-error" class="error-msg"></div>
       </div>
     </div>
@@ -172,18 +173,21 @@
 
       <div class="btn-group">
         <button class="btn btn-primary" onclick="generateBarcode()">生成条形码</button>
-        <button class="btn btn-secondary" onclick="downloadCanvas('bar-canvas', 'barcode.png')">下载 PNG</button>
+        <button class="btn btn-secondary" onclick="downloadImg('bar-img', 'barcode.png')">下载 PNG</button>
       </div>
 
       <div class="preview-box">
-        <canvas id="bar-canvas"></canvas>
+        <canvas id="bar-canvas" style="display:none;"></canvas>
+        <img id="bar-img" alt="生成的条形码" />
+        <div class="tip-msg" id="bar-tip" style="display:none;">微信内可直接长按上方图片保存</div>
         <div id="bar-error" class="error-msg"></div>
       </div>
     </div>
   </div>
 
   <script>
-    // 切换选项卡
+    const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
+
     function switchTab(type) {
       document.querySelectorAll('.tab-btn').forEach((btn, idx) => {
         btn.classList.toggle('active', (type === 'qr' && idx === 0) || (type === 'bar' && idx === 1));
@@ -192,15 +196,26 @@
       document.getElementById('panel-bar').classList.toggle('active', type === 'bar');
     }
 
-    // 生成二维码
+    // 生成二维码并转为 img 显示
     function generateQR() {
       const text = document.getElementById('qr-text').value.trim();
       const width = parseInt(document.getElementById('qr-size').value, 10);
       const canvas = document.getElementById('qr-canvas');
+      const img = document.getElementById('qr-img');
+      const tip = document.getElementById('qr-tip');
       const errorEl = document.getElementById('qr-error');
       errorEl.textContent = '';
 
+      if (typeof QRCode === 'undefined') {
+        img.style.display = 'none';
+        tip.style.display = 'none';
+        errorEl.textContent = '二维码组件加载失败，建议将 qrcode.min.js 下载到仓库中本地引入';
+        return;
+      }
+
       if (!text) {
+        img.style.display = 'none';
+        tip.style.display = 'none';
         errorEl.textContent = '请输入需要生成二维码的内容';
         return;
       }
@@ -211,20 +226,37 @@
         color: { dark: '#000000', light: '#ffffff' }
       }, function (err) {
         if (err) {
+          img.style.display = 'none';
+          tip.style.display = 'none';
           errorEl.textContent = '生成失败：内容过长或格式有误';
+        } else {
+          img.src = canvas.toDataURL('image/png');
+          img.style.display = 'block';
+          tip.style.display = isWeChat ? 'block' : 'none';
         }
       });
     }
 
-    // 生成条形码
+    // 生成条形码并转为 img 显示
     function generateBarcode() {
       const text = document.getElementById('bar-text').value.trim();
       const format = document.getElementById('bar-format').value;
       const canvas = document.getElementById('bar-canvas');
+      const img = document.getElementById('bar-img');
+      const tip = document.getElementById('bar-tip');
       const errorEl = document.getElementById('bar-error');
       errorEl.textContent = '';
 
+      if (typeof JsBarcode === 'undefined') {
+        img.style.display = 'none';
+        tip.style.display = 'none';
+        errorEl.textContent = '条形码组件加载失败，建议将 JsBarcode.all.min.js 下载到仓库中本地引入';
+        return;
+      }
+
       if (!text) {
+        img.style.display = 'none';
+        tip.style.display = 'none';
         errorEl.textContent = '请输入条形码内容';
         return;
       }
@@ -239,27 +271,33 @@
           displayValue: true,
           margin: 10
         });
-        canvas.style.display = 'block';
+        img.src = canvas.toDataURL('image/png');
+        img.style.display = 'block';
+        tip.style.display = isWeChat ? 'block' : 'none';
       } catch (e) {
-        canvas.style.display = 'none';
+        img.style.display = 'none';
+        tip.style.display = 'none';
         errorEl.textContent = '格式不匹配：请检查输入内容是否符合所选条码规范（如 EAN-13 需为纯数字）';
       }
     }
 
     // 下载图片
-    function downloadCanvas(canvasId, filename) {
-      const canvas = document.getElementById(canvasId);
-      if (!canvas || canvas.style.display === 'none' || canvas.width === 0) {
+    function downloadImg(imgId, filename) {
+      const img = document.getElementById(imgId);
+      if (!img || img.style.display === 'none' || !img.src) {
         alert('请先成功生成图像后再下载');
+        return;
+      }
+      if (isWeChat) {
+        alert('微信内无法直接点击下载，请长按上方图片后选择“保存图片”');
         return;
       }
       const link = document.createElement('a');
       link.download = filename;
-      link.href = canvas.toDataURL('image/png');
+      link.href = img.src;
       link.click();
     }
 
-    // 页面加载时默认生成一次演示图
     window.onload = function () {
       generateQR();
       generateBarcode();

@@ -225,7 +225,7 @@
           <select id="qr-size" onchange="onQROptionChange()">
             <option value="small" selected>小 (留白)</option>
             <option value="medium">中 (适中)</option>
-            <option value="large">大 (常规)</option>
+            <option value="large">大 (较大)</option>
           </select>
         </div>
       </div>
@@ -271,9 +271,9 @@
 
     // 各尺寸对应的总图宽度与二维码主体大小（差值的一半即四周纯白留白宽度）
     const QR_PRESETS = {
-      small:  { totalWidth: 400, qrSize: 170 }, // 四周各留白 115px，打印出来小巧精致
-      medium: { totalWidth: 400, qrSize: 240 }, // 四周各留白 80px
-      large:  { totalWidth: 400, qrSize: 340 }  // 四周各留白 30px
+      small:  { totalWidth: 400, qrSize: 85,  fontSize: 15 }, // 原“小”的 50%，四周大留白
+      medium: { totalWidth: 400, qrSize: 170, fontSize: 18 }, // 原“小”的大小
+      large:  { totalWidth: 400, qrSize: 240, fontSize: 18 }  // 原“中”的大小
     };
 
     function loadScriptWithFallback(urls, callback) {
@@ -386,14 +386,14 @@
             return;
           }
 
-          const fontSize = 18;
+          const fontSize = preset.fontSize;
           const fontSpec = '600 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif';
           ctx.font = fontSpec;
 
           const lines = wrapText(ctx, caption, totalWidth - 60);
           const lineHeight = Math.round(fontSize * 1.4);
           const outerPadWithText = Math.max(28, pad - 32);
-          const gap = 18;
+          const gap = qrSize < 120 ? 14 : 18;
           const textHeight = lines.length * lineHeight;
 
           canvas.width = totalWidth;

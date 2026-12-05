@@ -12,7 +12,7 @@
       color: #1f2937;
       display: flex;
       justify-content: center;
-      padding: 40px 16px;
+      padding: 14px 12px;
       min-height: 100vh;
     }
     .container {
@@ -21,13 +21,13 @@
       max-width: 480px;
       border-radius: 16px;
       box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
-      padding: 28px;
+      padding: 18px 16px;
       height: fit-content;
     }
     h1 {
-      font-size: 20px;
+      font-size: 18px;
       text-align: center;
-      margin-bottom: 20px;
+      margin-bottom: 12px;
       user-select: none;
       -webkit-user-select: none;
     }
@@ -37,11 +37,11 @@
       background: #f3f4f6;
       padding: 4px;
       border-radius: 10px;
-      margin-bottom: 20px;
+      margin-bottom: 12px;
     }
     .tab-btn {
       flex: 1;
-      padding: 10px;
+      padding: 8px;
       border: none;
       background: transparent;
       border-radius: 8px;
@@ -49,6 +49,7 @@
       font-weight: 600;
       color: #6b7280;
       cursor: pointer;
+      outline: none;
       transition: all 0.2s;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
@@ -65,34 +66,52 @@
       display: block;
       font-size: 13px;
       font-weight: 600;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
       color: #374151;
       user-select: none;
       -webkit-user-select: none;
     }
     input, textarea, select {
       width: 100%;
-      padding: 10px 12px;
+      padding: 9px 10px;
       border: 1px solid #d1d5db;
       border-radius: 8px;
       font-size: 14px;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
       outline: none;
+      background: #ffffff;
     }
     input:focus, textarea:focus, select:focus {
       border-color: #2563eb;
     }
+    .row-2 {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .col-pos {
+      flex: 1.9;
+    }
+    .col-size {
+      flex: 1.1;
+    }
+    .col-size select {
+      height: 38px;
+      font-size: 13px;
+      padding: 0 8px;
+    }
     .seg-group {
       display: flex;
-      gap: 6px;
+      gap: 4px;
       background: #f3f4f6;
-      padding: 4px;
+      padding: 3px;
       border-radius: 8px;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
+      height: 38px;
     }
     .seg-btn {
       flex: 1;
-      padding: 8px 6px;
+      padding: 0 4px;
       border: none;
       background: transparent;
       border-radius: 6px;
@@ -100,6 +119,8 @@
       font-weight: 600;
       color: #6b7280;
       cursor: pointer;
+      outline: none;
+      white-space: nowrap;
       transition: all 0.15s;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
@@ -116,12 +137,13 @@
     }
     .btn {
       flex: 1;
-      padding: 11px;
+      padding: 10px;
       border: none;
       border-radius: 8px;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
+      outline: none;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
       -webkit-user-select: none;
@@ -137,15 +159,15 @@
     }
     .btn-secondary:hover { background: #d1d5db; }
     .preview-box {
-      margin-top: 22px;
-      padding: 20px;
+      margin-top: 12px;
+      padding: 12px;
       border: 1px dashed #d1d5db;
       border-radius: 12px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 200px;
+      min-height: 170px;
       background: #fafafa;
       -webkit-tap-highlight-color: transparent;
     }
@@ -159,7 +181,7 @@
     .tip {
       font-size: 12px;
       color: #6b7280;
-      margin-top: 10px;
+      margin-top: 8px;
       display: none;
       user-select: none;
       -webkit-user-select: none;
@@ -167,7 +189,7 @@
     .error-msg {
       color: #dc2626;
       font-size: 13px;
-      margin-top: 8px;
+      margin-top: 6px;
       text-align: center;
       user-select: none;
       -webkit-user-select: none;
@@ -186,23 +208,28 @@
     <!-- 二维码面板 -->
     <div id="panel-qr" class="panel active">
       <label for="qr-text">输入网址或文本（支持中文）</label>
-      <textarea id="qr-text" rows="3" placeholder="请输入网址或文本"></textarea>
+      <textarea id="qr-text" rows="2" placeholder="请输入网址或文本"></textarea>
 
       <label for="qr-caption">图片附带文字（选填，留空则不添加）</label>
       <input id="qr-caption" type="text" placeholder="例如：扫码查看详情（不填只生成纯二维码）" />
 
-      <label>文字位置</label>
-      <div class="seg-group" id="caption-pos-group">
-        <button type="button" class="seg-btn active" onclick="setCaptionPos('bottom', this)">二维码下方</button>
-        <button type="button" class="seg-btn" onclick="setCaptionPos('top', this)">二维码上方</button>
-        <button type="button" class="seg-btn" onclick="setCaptionPos('none', this)">不显示文字</button>
-      </div>
-
-      <label>尺寸大小</label>
-      <div class="seg-group" id="qr-size-group">
-        <button type="button" class="seg-btn" onclick="setQRSize(200, this)">小 (200)</button>
-        <button type="button" class="seg-btn active" onclick="setQRSize(260, this)">中 (260)</button>
-        <button type="button" class="seg-btn" onclick="setQRSize(360, this)">大 (360)</button>
+      <div class="row-2">
+        <div class="col-pos">
+          <label>文字位置</label>
+          <div class="seg-group" id="caption-pos-group">
+            <button type="button" class="seg-btn active" onclick="setCaptionPos('bottom', this)">下方</button>
+            <button type="button" class="seg-btn" onclick="setCaptionPos('top', this)">上方</button>
+            <button type="button" class="seg-btn" onclick="setCaptionPos('none', this)">不显示</button>
+          </div>
+        </div>
+        <div class="col-size">
+          <label for="qr-size">尺寸大小</label>
+          <select id="qr-size" onchange="onQROptionChange()">
+            <option value="200">小 (200)</option>
+            <option value="260" selected>中 (260)</option>
+            <option value="360">大 (360)</option>
+          </select>
+        </div>
       </div>
 
       <div class="btn-group">
@@ -246,7 +273,6 @@
   </div>
 
   <script>
-    let currentQRSize = 260;
     let currentCaptionPos = 'bottom';
 
     function loadScriptWithFallback(urls, callback) {
@@ -271,13 +297,6 @@
       });
       document.getElementById('panel-qr').classList.toggle('active', type === 'qr');
       document.getElementById('panel-bar').classList.toggle('active', type === 'bar');
-    }
-
-    function setQRSize(size, btn) {
-      currentQRSize = size;
-      document.querySelectorAll('#qr-size-group .seg-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      onQROptionChange();
     }
 
     function setCaptionPos(pos, btn) {
@@ -310,7 +329,6 @@
     }
 
     function generateQR() {
-      // 点击生成时自动收起手机键盘，避免后续长按保存时因键盘收起导致图片跳动
       if (document.activeElement && (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT')) {
         document.activeElement.blur();
       }
@@ -318,7 +336,7 @@
       const text = document.getElementById('qr-text').value.trim();
       const caption = document.getElementById('qr-caption').value.trim();
       const captionPos = currentCaptionPos;
-      const width = currentQRSize;
+      const width = parseInt(document.getElementById('qr-size').value, 10);
       const canvas = document.getElementById('qr-canvas');
       const img = document.getElementById('qr-img');
       const tip = document.getElementById('qr-tip');

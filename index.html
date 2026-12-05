@@ -28,6 +28,8 @@
       font-size: 20px;
       text-align: center;
       margin-bottom: 20px;
+      user-select: none;
+      -webkit-user-select: none;
     }
     .tabs {
       display: flex;
@@ -48,6 +50,9 @@
       color: #6b7280;
       cursor: pointer;
       transition: all 0.2s;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
     }
     .tab-btn.active {
       background: #ffffff;
@@ -62,6 +67,8 @@
       font-weight: 600;
       margin-bottom: 6px;
       color: #374151;
+      user-select: none;
+      -webkit-user-select: none;
     }
     input, textarea, select {
       width: 100%;
@@ -75,6 +82,34 @@
     input:focus, textarea:focus, select:focus {
       border-color: #2563eb;
     }
+    .seg-group {
+      display: flex;
+      gap: 6px;
+      background: #f3f4f6;
+      padding: 4px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+    .seg-btn {
+      flex: 1;
+      padding: 8px 6px;
+      border: none;
+      background: transparent;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #6b7280;
+      cursor: pointer;
+      transition: all 0.15s;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .seg-btn.active {
+      background: #ffffff;
+      color: #2563eb;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
     .btn-group {
       display: flex;
       gap: 10px;
@@ -87,6 +122,9 @@
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
     }
     .btn-primary {
       background: #2563eb;
@@ -109,23 +147,30 @@
       justify-content: center;
       min-height: 200px;
       background: #fafafa;
+      -webkit-tap-highlight-color: transparent;
     }
     .preview-img {
       max-width: 100%;
       height: auto;
       display: none;
+      border-radius: 4px;
+      -webkit-tap-highlight-color: transparent;
     }
     .tip {
       font-size: 12px;
       color: #6b7280;
       margin-top: 10px;
       display: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
     .error-msg {
       color: #dc2626;
       font-size: 13px;
       margin-top: 8px;
       text-align: center;
+      user-select: none;
+      -webkit-user-select: none;
     }
   </style>
 </head>
@@ -143,12 +188,22 @@
       <label for="qr-text">输入网址或文本（支持中文）</label>
       <textarea id="qr-text" rows="3" placeholder="请输入网址或文本"></textarea>
 
-      <label for="qr-size">尺寸大小</label>
-      <select id="qr-size">
-        <option value="200">小 (200x200)</option>
-        <option value="260" selected>中 (260x260)</option>
-        <option value="360">大 (360x360)</option>
-      </select>
+      <label for="qr-caption">图片附带文字（选填，留空则不添加）</label>
+      <input id="qr-caption" type="text" placeholder="例如：扫码查看详情（不填只生成纯二维码）" />
+
+      <label>文字位置</label>
+      <div class="seg-group" id="caption-pos-group">
+        <button type="button" class="seg-btn active" onclick="setCaptionPos('bottom', this)">二维码下方</button>
+        <button type="button" class="seg-btn" onclick="setCaptionPos('top', this)">二维码上方</button>
+        <button type="button" class="seg-btn" onclick="setCaptionPos('none', this)">不显示文字</button>
+      </div>
+
+      <label>尺寸大小</label>
+      <div class="seg-group" id="qr-size-group">
+        <button type="button" class="seg-btn" onclick="setQRSize(200, this)">小 (200)</button>
+        <button type="button" class="seg-btn active" onclick="setQRSize(260, this)">中 (260)</button>
+        <button type="button" class="seg-btn" onclick="setQRSize(360, this)">大 (360)</button>
+      </div>
 
       <div class="btn-group">
         <button type="button" class="btn btn-primary" onclick="generateQR()">生成二维码</button>
@@ -191,6 +246,9 @@
   </div>
 
   <script>
+    let currentQRSize = 260;
+    let currentCaptionPos = 'bottom';
+
     function loadScriptWithFallback(urls, callback) {
       let idx = 0;
       function tryNext() {
@@ -215,9 +273,52 @@
       document.getElementById('panel-bar').classList.toggle('active', type === 'bar');
     }
 
+    function setQRSize(size, btn) {
+      currentQRSize = size;
+      document.querySelectorAll('#qr-size-group .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      onQROptionChange();
+    }
+
+    function setCaptionPos(pos, btn) {
+      currentCaptionPos = pos;
+      document.querySelectorAll('#caption-pos-group .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      onQROptionChange();
+    }
+
+    function wrapText(ctx, text, maxWidth) {
+      const lines = [];
+      let currentLine = '';
+      for (const char of text) {
+        const testLine = currentLine + char;
+        if (ctx.measureText(testLine).width > maxWidth && currentLine.length > 0) {
+          lines.push(currentLine);
+          currentLine = char;
+        } else {
+          currentLine = testLine;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+      return lines;
+    }
+
+    function onQROptionChange() {
+      if (document.getElementById('qr-text').value.trim()) {
+        generateQR();
+      }
+    }
+
     function generateQR() {
+      // 点击生成时自动收起手机键盘，避免后续长按保存时因键盘收起导致图片跳动
+      if (document.activeElement && (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT')) {
+        document.activeElement.blur();
+      }
+
       const text = document.getElementById('qr-text').value.trim();
-      const width = parseInt(document.getElementById('qr-size').value, 10);
+      const caption = document.getElementById('qr-caption').value.trim();
+      const captionPos = currentCaptionPos;
+      const width = currentQRSize;
       const canvas = document.getElementById('qr-canvas');
       const img = document.getElementById('qr-img');
       const tip = document.getElementById('qr-tip');
@@ -239,18 +340,67 @@
       }
 
       try {
-        QRCode.toCanvas(canvas, text, {
+        const tempCanvas = document.createElement('canvas');
+        QRCode.toCanvas(tempCanvas, text, {
           width: width,
           margin: 2,
           color: { dark: '#000000', light: '#ffffff' }
         }, function (err) {
           if (err) {
             errorEl.textContent = '生成失败：内容过长或格式有误';
-          } else {
-            img.src = canvas.toDataURL('image/png');
+            return;
+          }
+
+          if (!caption || captionPos === 'none') {
+            img.src = tempCanvas.toDataURL('image/png');
             img.style.display = 'block';
             tip.style.display = 'block';
+            return;
           }
+
+          const ctx = canvas.getContext('2d');
+          const fontSize = Math.max(15, Math.round(width * 0.072));
+          const fontSpec = '600 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif';
+          ctx.font = fontSpec;
+
+          const lines = wrapText(ctx, caption, width - 24);
+          const lineHeight = Math.round(fontSize * 1.35);
+
+          canvas.width = width;
+          if (captionPos === 'top') {
+            const qrY = 16 + lines.length * lineHeight - 6;
+            canvas.height = qrY + tempCanvas.height;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(tempCanvas, 0, qrY);
+
+            ctx.font = fontSpec;
+            ctx.fillStyle = '#111827';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            lines.forEach((line, i) => {
+              ctx.fillText(line, width / 2, 16 + i * lineHeight);
+            });
+          } else {
+            canvas.height = tempCanvas.height - 4 + lines.length * lineHeight + 14;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(tempCanvas, 0, 0);
+
+            ctx.font = fontSpec;
+            ctx.fillStyle = '#111827';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            lines.forEach((line, i) => {
+              ctx.fillText(line, width / 2, tempCanvas.height - 4 + i * lineHeight);
+            });
+          }
+
+          img.src = canvas.toDataURL('image/png');
+          img.style.display = 'block';
+          tip.style.display = 'block';
         });
       } catch (e) {
         errorEl.textContent = '生成失败：' + e.message;
@@ -258,6 +408,10 @@
     }
 
     function generateBarcode() {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+        document.activeElement.blur();
+      }
+
       const text = document.getElementById('bar-text').value.trim();
       const format = document.getElementById('bar-format').value;
       const canvas = document.getElementById('bar-canvas');

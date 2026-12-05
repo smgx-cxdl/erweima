@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>在线二维码 & 条形码生成器</title>
-  <!-- 引入二维码和条形码生成库 -->
-  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.12.3/JsBarcode.all.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -113,9 +110,16 @@
       min-height: 200px;
       background: #fafafa;
     }
-    canvas {
+    .preview-img {
       max-width: 100%;
       height: auto;
+      display: none;
+    }
+    .tip {
+      font-size: 12px;
+      color: #6b7280;
+      margin-top: 10px;
+      display: none;
     }
     .error-msg {
       color: #dc2626;
@@ -130,8 +134,8 @@
     <h1>二维码 / 条形码生成器</h1>
 
     <div class="tabs">
-      <button class="tab-btn active" onclick="switchTab('qr')">生成二维码</button>
-      <button class="tab-btn" onclick="switchTab('bar')">生成条形码</button>
+      <button type="button" class="tab-btn active" onclick="switchTab('qr')">生成二维码</button>
+      <button type="button" class="tab-btn" onclick="switchTab('bar')">生成条形码</button>
     </div>
 
     <!-- 二维码面板 -->
@@ -147,12 +151,14 @@
       </select>
 
       <div class="btn-group">
-        <button class="btn btn-primary" onclick="generateQR()">生成二维码</button>
-        <button class="btn btn-secondary" onclick="downloadCanvas('qr-canvas', 'qrcode.png')">下载 PNG</button>
+        <button type="button" class="btn btn-primary" onclick="generateQR()">生成二维码</button>
+        <button type="button" class="btn btn-secondary" onclick="downloadImage('qr-img', 'qrcode.png')">下载 PNG</button>
       </div>
 
       <div class="preview-box">
-        <canvas id="qr-canvas"></canvas>
+        <canvas id="qr-canvas" style="display:none;"></canvas>
+        <img id="qr-img" class="preview-img" alt="二维码预览" />
+        <div id="qr-tip" class="tip">手机端可直接长按图片保存</div>
         <div id="qr-error" class="error-msg"></div>
       </div>
     </div>
@@ -171,19 +177,24 @@
       </select>
 
       <div class="btn-group">
-        <button class="btn btn-primary" onclick="generateBarcode()">生成条形码</button>
-        <button class="btn btn-secondary" onclick="downloadCanvas('bar-canvas', 'barcode.png')">下载 PNG</button>
+        <button type="button" class="btn btn-primary" onclick="generateBarcode()">生成条形码</button>
+        <button type="button" class="btn btn-secondary" onclick="downloadImage('bar-img', 'barcode.png')">下载 PNG</button>
       </div>
 
       <div class="preview-box">
-        <canvas id="bar-canvas"></canvas>
+        <canvas id="bar-canvas" style="display:none;"></canvas>
+        <img id="bar-img" class="preview-img" alt="条形码预览" />
+        <div id="bar-tip" class="tip">手机端可直接长按图片保存</div>
         <div id="bar-error" class="error-msg"></div>
       </div>
     </div>
   </div>
 
+  <!-- 建议将这两个 JS 文件下载到与 index.html 同级的目录中 -->
+  <script src="./qrcode.min.js"></script>
+  <script src="./JsBarcode.all.min.js"></script>
+
   <script>
-    // 切换选项卡
     function switchTab(type) {
       document.querySelectorAll('.tab-btn').forEach((btn, idx) => {
         btn.classList.toggle('active', (type === 'qr' && idx === 0) || (type === 'bar' && idx === 1));
@@ -192,37 +203,65 @@
       document.getElementById('panel-bar').classList.toggle('active', type === 'bar');
     }
 
-    // 生成二维码
     function generateQR() {
       const text = document.getElementById('qr-text').value.trim();
       const width = parseInt(document.getElementById('qr-size').value, 10);
       const canvas = document.getElementById('qr-canvas');
+      const img = document.getElementById('qr-img');
+      const tip = document.getElementById('qr-tip');
       const errorEl = document.getElementById('qr-error');
+
       errorEl.textContent = '';
+      img.style.display = 'none';
+      tip.style.display = 'none';
+      img.removeAttribute('src');
+
+      if (typeof QRCode === 'undefined') {
+        errorEl.textContent = '二维码组件未加载成功，请检查网络或确认 qrcode.min.js 文件路径正确';
+        return;
+      }
 
       if (!text) {
         errorEl.textContent = '请输入需要生成二维码的内容';
         return;
       }
 
-      QRCode.toCanvas(canvas, text, {
-        width: width,
-        margin: 2,
-        color: { dark: '#000000', light: '#ffffff' }
-      }, function (err) {
-        if (err) {
-          errorEl.textContent = '生成失败：内容过长或格式有误';
-        }
-      });
+      try {
+        QRCode.toCanvas(canvas, text, {
+          width: width,
+          margin: 2,
+          color: { dark: '#000000', light: '#ffffff' }
+        }, function (err) {
+          if (err) {
+            errorEl.textContent = '生成失败：内容过长或格式有误';
+          } else {
+            img.src = canvas.toDataURL('image/png');
+            img.style.display = 'block';
+            tip.style.display = 'block';
+          }
+        });
+      } catch (e) {
+        errorEl.textContent = '生成失败：' + e.message;
+      }
     }
 
-    // 生成条形码
     function generateBarcode() {
       const text = document.getElementById('bar-text').value.trim();
       const format = document.getElementById('bar-format').value;
       const canvas = document.getElementById('bar-canvas');
+      const img = document.getElementById('bar-img');
+      const tip = document.getElementById('bar-tip');
       const errorEl = document.getElementById('bar-error');
+
       errorEl.textContent = '';
+      img.style.display = 'none';
+      tip.style.display = 'none';
+      img.removeAttribute('src');
+
+      if (typeof JsBarcode === 'undefined') {
+        errorEl.textContent = '条形码组件未加载成功，请检查网络或确认 JsBarcode.all.min.js 文件路径正确';
+        return;
+      }
 
       if (!text) {
         errorEl.textContent = '请输入条形码内容';
@@ -239,31 +278,32 @@
           displayValue: true,
           margin: 10
         });
-        canvas.style.display = 'block';
+        img.src = canvas.toDataURL('image/png');
+        img.style.display = 'block';
+        tip.style.display = 'block';
       } catch (e) {
-        canvas.style.display = 'none';
         errorEl.textContent = '格式不匹配：请检查输入内容是否符合所选条码规范（如 EAN-13 需为纯数字）';
       }
     }
 
-    // 下载图片
-    function downloadCanvas(canvasId, filename) {
-      const canvas = document.getElementById(canvasId);
-      if (!canvas || canvas.style.display === 'none' || canvas.width === 0) {
+    function downloadImage(imgId, filename) {
+      const img = document.getElementById(imgId);
+      if (!img || !img.src) {
         alert('请先成功生成图像后再下载');
         return;
       }
       const link = document.createElement('a');
       link.download = filename;
-      link.href = canvas.toDataURL('image/png');
+      link.href = img.src;
+      document.body.appendChild(link);
       link.click();
+      document.body.removeChild(link);
     }
 
-    // 页面加载时默认生成一次演示图
-    window.onload = function () {
+    window.addEventListener('DOMContentLoaded', function () {
       generateQR();
       generateBarcode();
-    };
+    });
   </script>
 </body>
 </html>

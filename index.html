@@ -90,10 +90,10 @@
       align-items: flex-start;
     }
     .col-pos {
-      flex: 1.9;
+      flex: 1.8;
     }
     .col-size {
-      flex: 1.1;
+      flex: 1.2;
     }
     .col-size select {
       height: 38px;
@@ -167,24 +167,22 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 170px;
+      min-height: 180px;
       background: #fafafa;
       -webkit-tap-highlight-color: transparent;
     }
-    .preview-img {
+    .preview-canvas {
       max-width: 100%;
+      max-height: 240px;
+      width: auto;
       height: auto;
       display: none;
       border-radius: 4px;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .tip {
-      font-size: 12px;
-      color: #6b7280;
-      margin-top: 8px;
-      display: none;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+      pointer-events: none;
       user-select: none;
       -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
     .error-msg {
       color: #dc2626;
@@ -225,22 +223,20 @@
         <div class="col-size">
           <label for="qr-size">尺寸大小</label>
           <select id="qr-size" onchange="onQROptionChange()">
-            <option value="200">小 (200)</option>
-            <option value="260" selected>中 (260)</option>
-            <option value="360">大 (360)</option>
+            <option value="small" selected>小 (留白)</option>
+            <option value="medium">中 (适中)</option>
+            <option value="large">大 (常规)</option>
           </select>
         </div>
       </div>
 
       <div class="btn-group">
         <button type="button" class="btn btn-primary" onclick="generateQR()">生成二维码</button>
-        <button type="button" class="btn btn-secondary" onclick="downloadImage('qr-img', 'qrcode.png')">下载 PNG</button>
+        <button type="button" class="btn btn-secondary" onclick="downloadCanvas('qr-canvas', 'qrcode.png')">下载 PNG</button>
       </div>
 
       <div class="preview-box">
-        <canvas id="qr-canvas" style="display:none;"></canvas>
-        <img id="qr-img" class="preview-img" alt="二维码预览" />
-        <div id="qr-tip" class="tip">手机端可直接长按图片保存</div>
+        <canvas id="qr-canvas" class="preview-canvas"></canvas>
         <div id="qr-error" class="error-msg">正在加载组件，请稍候...</div>
       </div>
     </div>
@@ -260,13 +256,11 @@
 
       <div class="btn-group">
         <button type="button" class="btn btn-primary" onclick="generateBarcode()">生成条形码</button>
-        <button type="button" class="btn btn-secondary" onclick="downloadImage('bar-img', 'barcode.png')">下载 PNG</button>
+        <button type="button" class="btn btn-secondary" onclick="downloadCanvas('bar-canvas', 'barcode.png')">下载 PNG</button>
       </div>
 
       <div class="preview-box">
-        <canvas id="bar-canvas" style="display:none;"></canvas>
-        <img id="bar-img" class="preview-img" alt="条形码预览" />
-        <div id="bar-tip" class="tip">手机端可直接长按图片保存</div>
+        <canvas id="bar-canvas" class="preview-canvas"></canvas>
         <div id="bar-error" class="error-msg">正在加载组件，请稍候...</div>
       </div>
     </div>
@@ -274,6 +268,13 @@
 
   <script>
     let currentCaptionPos = 'bottom';
+
+    // 各尺寸对应的总图宽度与二维码主体大小（差值的一半即四周纯白留白宽度）
+    const QR_PRESETS = {
+      small:  { totalWidth: 400, qrSize: 170 }, // 四周各留白 115px，打印出来小巧精致
+      medium: { totalWidth: 400, qrSize: 240 }, // 四周各留白 80px
+      large:  { totalWidth: 400, qrSize: 340 }  // 四周各留白 30px
+    };
 
     function loadScriptWithFallback(urls, callback) {
       let idx = 0;
@@ -336,16 +337,18 @@
       const text = document.getElementById('qr-text').value.trim();
       const caption = document.getElementById('qr-caption').value.trim();
       const captionPos = currentCaptionPos;
-      const width = parseInt(document.getElementById('qr-size').value, 10);
+      const presetKey = document.getElementById('qr-size').value;
+      const preset = QR_PRESETS[presetKey] || QR_PRESETS.small;
+      const totalWidth = preset.totalWidth;
+      const qrSize = preset.qrSize;
+      const pad = Math.round((totalWidth - qrSize) / 2);
+
       const canvas = document.getElementById('qr-canvas');
-      const img = document.getElementById('qr-img');
-      const tip = document.getElementById('qr-tip');
       const errorEl = document.getElementById('qr-error');
 
       errorEl.textContent = '';
-      img.style.display = 'none';
-      tip.style.display = 'none';
-      img.removeAttribute('src');
+      canvas.style.display = 'none';
+      canvas.dataset.ready = '';
 
       if (typeof QRCode === 'undefined') {
         errorEl.textContent = '组件未加载成功，请检查手机网络连接或刷新重试';
@@ -360,8 +363,8 @@
       try {
         const tempCanvas = document.createElement('canvas');
         QRCode.toCanvas(tempCanvas, text, {
-          width: width,
-          margin: 2,
+          width: qrSize,
+          margin: 0,
           color: { dark: '#000000', light: '#ffffff' }
         }, function (err) {
           if (err) {
@@ -369,56 +372,66 @@
             return;
           }
 
+          const ctx = canvas.getContext('2d');
+
           if (!caption || captionPos === 'none') {
-            img.src = tempCanvas.toDataURL('image/png');
-            img.style.display = 'block';
-            tip.style.display = 'block';
+            canvas.width = totalWidth;
+            canvas.height = totalWidth;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(tempCanvas, pad, pad);
+
+            canvas.style.display = 'block';
+            canvas.dataset.ready = '1';
             return;
           }
 
-          const ctx = canvas.getContext('2d');
-          const fontSize = Math.max(15, Math.round(width * 0.072));
+          const fontSize = 18;
           const fontSpec = '600 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif';
           ctx.font = fontSpec;
 
-          const lines = wrapText(ctx, caption, width - 24);
-          const lineHeight = Math.round(fontSize * 1.35);
+          const lines = wrapText(ctx, caption, totalWidth - 60);
+          const lineHeight = Math.round(fontSize * 1.4);
+          const outerPadWithText = Math.max(28, pad - 32);
+          const gap = 18;
+          const textHeight = lines.length * lineHeight;
 
-          canvas.width = width;
+          canvas.width = totalWidth;
+
           if (captionPos === 'top') {
-            const qrY = 16 + lines.length * lineHeight - 6;
-            canvas.height = qrY + tempCanvas.height;
+            const qrY = outerPadWithText + textHeight + gap;
+            canvas.height = qrY + qrSize + pad;
 
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(tempCanvas, 0, qrY);
+            ctx.drawImage(tempCanvas, pad, qrY);
 
             ctx.font = fontSpec;
             ctx.fillStyle = '#111827';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'top';
             lines.forEach((line, i) => {
-              ctx.fillText(line, width / 2, 16 + i * lineHeight);
+              ctx.fillText(line, totalWidth / 2, outerPadWithText + i * lineHeight);
             });
           } else {
-            canvas.height = tempCanvas.height - 4 + lines.length * lineHeight + 14;
+            const textY = pad + qrSize + gap;
+            canvas.height = textY + textHeight + outerPadWithText;
 
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(tempCanvas, 0, 0);
+            ctx.drawImage(tempCanvas, pad, pad);
 
             ctx.font = fontSpec;
             ctx.fillStyle = '#111827';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'top';
             lines.forEach((line, i) => {
-              ctx.fillText(line, width / 2, tempCanvas.height - 4 + i * lineHeight);
+              ctx.fillText(line, totalWidth / 2, textY + i * lineHeight);
             });
           }
 
-          img.src = canvas.toDataURL('image/png');
-          img.style.display = 'block';
-          tip.style.display = 'block';
+          canvas.style.display = 'block';
+          canvas.dataset.ready = '1';
         });
       } catch (e) {
         errorEl.textContent = '生成失败：' + e.message;
@@ -433,14 +446,11 @@
       const text = document.getElementById('bar-text').value.trim();
       const format = document.getElementById('bar-format').value;
       const canvas = document.getElementById('bar-canvas');
-      const img = document.getElementById('bar-img');
-      const tip = document.getElementById('bar-tip');
       const errorEl = document.getElementById('bar-error');
 
       errorEl.textContent = '';
-      img.style.display = 'none';
-      tip.style.display = 'none';
-      img.removeAttribute('src');
+      canvas.style.display = 'none';
+      canvas.dataset.ready = '';
 
       if (typeof JsBarcode === 'undefined') {
         errorEl.textContent = '组件未加载成功，请检查手机网络连接或刷新重试';
@@ -460,25 +470,24 @@
           width: 2,
           height: 90,
           displayValue: true,
-          margin: 10
+          margin: 14
         });
-        img.src = canvas.toDataURL('image/png');
-        img.style.display = 'block';
-        tip.style.display = 'block';
+        canvas.style.display = 'block';
+        canvas.dataset.ready = '1';
       } catch (e) {
         errorEl.textContent = '格式不匹配：请检查输入内容是否符合所选条码规范（如 EAN-13 需为纯数字）';
       }
     }
 
-    function downloadImage(imgId, filename) {
-      const img = document.getElementById(imgId);
-      if (!img || !img.src) {
+    function downloadCanvas(canvasId, filename) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas || canvas.dataset.ready !== '1') {
         alert('请先成功生成图像后再下载');
         return;
       }
       const link = document.createElement('a');
       link.download = filename;
-      link.href = img.src;
+      link.href = canvas.toDataURL('image/png');
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);

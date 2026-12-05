@@ -269,11 +269,11 @@
   <script>
     let currentCaptionPos = 'bottom';
 
-    // 各尺寸对应的总图宽度与二维码主体大小（差值的一半即四周纯白留白宽度）
+    // 各尺寸均在上次基础上加大约 25%（差值的一半即四周纯白留白宽度）
     const QR_PRESETS = {
-      small:  { totalWidth: 400, qrSize: 85,  fontSize: 15 }, // 原“小”的 50%，四周大留白
-      medium: { totalWidth: 400, qrSize: 170, fontSize: 18 }, // 原“小”的大小
-      large:  { totalWidth: 400, qrSize: 240, fontSize: 18 }  // 原“中”的大小
+      small:  { totalWidth: 400, qrSize: 106, fontSize: 16 }, // 85 * 1.25 ≈ 106
+      medium: { totalWidth: 400, qrSize: 212, fontSize: 18 }, // 170 * 1.25 ≈ 212
+      large:  { totalWidth: 400, qrSize: 300, fontSize: 18 }  // 240 * 1.25 = 300
     };
 
     function loadScriptWithFallback(urls, callback) {
@@ -393,7 +393,7 @@
           const lines = wrapText(ctx, caption, totalWidth - 60);
           const lineHeight = Math.round(fontSize * 1.4);
           const outerPadWithText = Math.max(28, pad - 32);
-          const gap = qrSize < 120 ? 14 : 18;
+          const gap = qrSize < 120 ? 15 : 18;
           const textHeight = lines.length * lineHeight;
 
           canvas.width = totalWidth;
@@ -463,15 +463,32 @@
       }
 
       try {
-        JsBarcode(canvas, text, {
+        const tempCanvas = document.createElement('canvas');
+        JsBarcode(tempCanvas, text, {
           format: format,
           lineColor: '#000000',
           background: '#ffffff',
           width: 2,
-          height: 90,
+          height: 65,
+          fontSize: 16,
+          textMargin: 4,
           displayValue: true,
-          margin: 14
+          margin: 4
         });
+
+        // 给条形码四周加上充足纯白留白，打印时不会撑满整张纸
+        const padX = Math.max(110, Math.round(tempCanvas.width * 0.52));
+        const totalWidth = tempCanvas.width + padX * 2;
+        const padY = Math.max(95, Math.round(totalWidth * 0.22));
+
+        canvas.width = totalWidth;
+        canvas.height = tempCanvas.height + padY * 2;
+
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(tempCanvas, padX, padY);
+
         canvas.style.display = 'block';
         canvas.dataset.ready = '1';
       } catch (e) {
